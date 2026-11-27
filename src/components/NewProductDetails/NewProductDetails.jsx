@@ -198,8 +198,96 @@ export default function NewProductDetails({ productSlug }) {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex justify-center items-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-600"></div>
+      <div className="min-h-screen bg-white">
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-6 animate-pulse">
+          {/* Top Section Skeleton */}
+          <div className="flex flex-col lg:flex-row gap-10 mb-14">
+            {/* LEFT — Gallery Skeleton */}
+            <div className="w-full lg:w-[45%] space-y-4">
+              <div className="aspect-square bg-slate-100 rounded-2xl border border-slate-100" />
+              <div className="grid grid-cols-4 gap-3 px-8 mt-4">
+                {[0, 1, 2, 3].map((i) => (
+                  <div key={i} className="aspect-square bg-slate-100 rounded-xl" />
+                ))}
+              </div>
+            </div>
+
+            {/* RIGHT — Info Skeleton */}
+            <div className="w-full lg:w-[55%] space-y-4">
+              {/* Breadcrumb */}
+              <div className="h-4 w-48 bg-slate-100 rounded" />
+
+              {/* Title */}
+              <div className="space-y-2 pt-1">
+                <div className="h-8 w-4/5 bg-slate-200 rounded-lg" />
+                <div className="h-8 w-1/2 bg-slate-200 rounded-lg" />
+              </div>
+
+              {/* Short Description */}
+              <div className="space-y-2 pt-1">
+                <div className="h-4 w-full bg-slate-100 rounded" />
+                <div className="h-4 w-5/6 bg-slate-100 rounded" />
+              </div>
+
+              {/* Meta info */}
+              <div className="space-y-1.5 pt-1">
+                <div className="h-3.5 w-36 bg-slate-100 rounded" />
+                <div className="h-3.5 w-44 bg-slate-100 rounded" />
+                <div className="h-3.5 w-32 bg-slate-100 rounded" />
+              </div>
+
+              {/* Rating */}
+              <div className="flex items-center justify-between pt-1">
+                <div className="h-5 w-44 bg-slate-100 rounded" />
+                <div className="h-5 w-16 bg-slate-100 rounded" />
+              </div>
+
+              {/* Price */}
+              <div className="flex items-end gap-3 py-3 border-y border-gray-100">
+                <div className="h-10 w-32 bg-slate-200 rounded-lg" />
+                <div className="h-6 w-20 bg-slate-100 rounded" />
+                <div className="h-6 w-14 bg-slate-100 rounded-lg" />
+              </div>
+
+              {/* Variant Swatches */}
+              <div className="space-y-2 pt-1">
+                <div className="h-4 w-24 bg-slate-100 rounded" />
+                <div className="flex gap-2.5">
+                  {[0, 1, 2, 3].map((i) => (
+                    <div key={i} className="w-10 h-10 bg-slate-100 rounded-xl" />
+                  ))}
+                </div>
+              </div>
+
+              {/* Quantity & Action Buttons */}
+              <div className="flex flex-col sm:flex-row gap-3 pt-2">
+                <div className="h-12 w-full sm:w-32 bg-slate-100 rounded-xl" />
+                <div className="h-12 flex-1 bg-slate-200 rounded-xl" />
+                <div className="h-12 flex-1 bg-slate-200 rounded-xl" />
+              </div>
+
+              {/* Delivery / Trust Info */}
+              <div className="grid grid-cols-2 gap-3 pt-2">
+                <div className="h-16 bg-slate-100 rounded-xl" />
+                <div className="h-16 bg-slate-100 rounded-xl" />
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom Tabs Skeleton */}
+          <div className="space-y-4">
+            <div className="flex gap-6 border-b border-gray-100 pb-3">
+              <div className="h-5 w-28 bg-slate-200 rounded" />
+              <div className="h-5 w-24 bg-slate-100 rounded" />
+              <div className="h-5 w-28 bg-slate-100 rounded" />
+            </div>
+            <div className="space-y-2.5 pt-2">
+              <div className="h-4 w-full bg-slate-100 rounded" />
+              <div className="h-4 w-11/12 bg-slate-100 rounded" />
+              <div className="h-4 w-4/5 bg-slate-100 rounded" />
+            </div>
+          </div>
+        </div>
       </div>
     );
   }
