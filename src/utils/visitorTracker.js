@@ -29,6 +29,64 @@ export function getOrCreateVisitorId() {
     return vid;
 }
 
+let cachedFingerprint = null;
+
+/**
+ * Deterministic silent device/browser fingerprint (works in normal & incognito without permissions)
+ */
+export function getDeviceFingerprint() {
+    if (typeof window === 'undefined') return 'server_fp';
+    if (cachedFingerprint) return cachedFingerprint;
+
+    try {
+        // Use strictly Incognito-invariant signals (avoid Canvas toDataURL, navigator.languages, devicePixelRatio
+        // as Chrome/Edge/Brave randomize or alter them in Incognito/Private mode)
+        const signals = [
+            navigator.userAgent || '',
+            navigator.platform || '',
+            navigator.language || '',
+            `${screen.width}x${screen.height}x${screen.colorDepth}`,
+            Intl.DateTimeFormat().resolvedOptions().timeZone || '',
+            String(navigator.hardwareConcurrency || ''),
+            String(navigator.deviceMemory || ''),
+            String(navigator.maxTouchPoints || 0)
+        ];
+
+        // WebGL renderer & vendor (hardware GPU string, consistent in Normal & Incognito)
+        try {
+            const canvasGl = document.createElement('canvas');
+            const gl = canvasGl.getContext('webgl') || canvasGl.getContext('experimental-webgl');
+            if (gl) {
+                const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');
+                if (debugInfo) {
+                    signals.push(gl.getParameter(debugInfo.UNMASKED_VENDOR_WEBGL) || '');
+                    signals.push(gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL) || '');
+                }
+            }
+        } catch (e) {}
+
+        const raw = signals.join('|');
+
+        // Dual 32-bit FNV-1a hash for 64-bit hex fingerprint
+        let h1 = 0x811c9dc5;
+        let h2 = 0x01000193;
+        for (let i = 0; i < raw.length; i++) {
+            const c = raw.charCodeAt(i);
+            h1 ^= c;
+            h1 = Math.imul(h1, 0x01000193);
+            h2 ^= (c + i);
+            h2 = Math.imul(h2, 0x01000193);
+        }
+
+        const hex1 = (h1 >>> 0).toString(16).padStart(8, '0');
+        const hex2 = (h2 >>> 0).toString(16).padStart(8, '0');
+        cachedFingerprint = `fp_${hex1}${hex2}`;
+        return cachedFingerprint;
+    } catch (err) {
+        return `fp_fallback_${(navigator.userAgent || '').length}_${screen?.width || 0}`;
+    }
+}
+
 /**
  * Get or initialize client Socket.io instance
  */

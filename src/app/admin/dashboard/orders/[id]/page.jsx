@@ -37,11 +37,17 @@ import {
     Square,
     ScanBarcode,
     XCircle,
-    AlertTriangle
+    AlertTriangle,
+    ShieldBan,
+    ShieldCheck,
+    Fingerprint,
+    Globe,
+    ExternalLink,
+    X
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { formatDateForTable } from '@/utils/formatDate';
-import { orderAPI } from '@/services/api';
+import { orderAPI, blocklistAPI } from '@/services/api';
 import OrderUpdateHistory from '@/components/Admin/OrderUpdateHistory';
 import CustomerSteadfastStats from '@/components/Admin/CustomerSteadfastStats';
 import SteadfastTimeline from '@/components/Admin/SteadfastTimeline';
@@ -109,6 +115,78 @@ export default function OrderDetailsPage() {
     const [apiError, setApiError] = useState(null);
     const [trackingHistory, setTrackingHistory] = useState([]);
     const [isNextStatusModalOpen, setIsNextStatusModalOpen] = useState(false);
+
+    // Blocklist / Security Tracking states
+    const [blockedEntities, setBlockedEntities] = useState([]);
+    const [blockModal, setBlockModal] = useState({ open: false, type: '', value: '' });
+    const [blockReason, setBlockReason] = useState('');
+    const [blockResponseMsg, setBlockResponseMsg] = useState('আপনার অর্ডারটি এই মুহূর্তে নেওয়া যাচ্ছে না, দয়া করে আমাদের সাপোর্টে যোগাযোগ করুন।');
+    const [blockPermanent, setBlockPermanent] = useState(true);
+    const [blockDays, setBlockDays] = useState('');
+    const [blockingEntity, setBlockingEntity] = useState(false);
+
+    const fetchBlockedEntities = async () => {
+        try {
+            const token = getCookie('token');
+            const res = await blocklistAPI.getAllBlocks(token);
+            if (res?.success) {
+                setBlockedEntities(Array.isArray(res.data) ? res.data : []);
+            }
+        } catch (err) {}
+    };
+
+    const isEntityBlocked = (type, value) => {
+        if (!value) return false;
+        return blockedEntities.some(b => b.type === type && b.value === value);
+    };
+
+    const handleOpenBlockModal = (type, value) => {
+        setBlockModal({ open: true, type, value });
+        setBlockReason(`Blocked from Order #${order?.orderId || order?._id}`);
+        setBlockPermanent(true);
+        setBlockDays('');
+    };
+
+    const handleConfirmBlock = async (e) => {
+        e.preventDefault();
+        setBlockingEntity(true);
+        try {
+            const token = getCookie('token');
+            const res = await blocklistAPI.blockEntity({
+                type: blockModal.type,
+                value: blockModal.value,
+                reason: blockReason.trim(),
+                responseMsg: blockResponseMsg.trim(),
+                days: blockPermanent ? null : parseInt(blockDays, 10)
+            }, token);
+            if (res?.success) {
+                toast.success(res.message || 'Blocked successfully');
+                setBlockModal({ open: false, type: '', value: '' });
+                fetchBlockedEntities();
+            } else {
+                toast.error(res?.message || 'Failed to block');
+            }
+        } catch (err) {
+            toast.error(err?.message || 'Error blocking');
+        } finally {
+            setBlockingEntity(false);
+        }
+    };
+
+    const handleUnblockEntity = async (value) => {
+        try {
+            const token = getCookie('token');
+            const res = await blocklistAPI.unblockEntity(encodeURIComponent(value), token);
+            if (res?.success) {
+                toast.success('Unblocked successfully');
+                fetchBlockedEntities();
+            } else {
+                toast.error(res?.message || 'Failed to unblock');
+            }
+        } catch (err) {
+            toast.error(err?.message || 'Error unblocking');
+        }
+    };
 
     // Scan Barcode States
     const [scanInputValue, setScanInputValue] = useState('');
@@ -271,6 +349,7 @@ export default function OrderDetailsPage() {
             if (data.success) {
                 setOrder(data.data);
                 setPermissionError(null);
+                fetchBlockedEntities();
 
                 // If order is unread, mark it as read and notify header
                 if (data.data && !data.data.isReadByAdmin) {
@@ -1326,6 +1405,147 @@ export default function OrderDetailsPage() {
                             </div>
                         </div>
 
+                        {/* Security & Device Tracking */}
+                        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 lg:p-8">
+                            <div className="flex items-center justify-between mb-4 sm:mb-5">
+                                <h2 className="text-lg sm:text-xl font-bold text-slate-900 flex items-center">
+                                    <Fingerprint className="h-6 w-6 mr-3 text-amber-600" />
+                                    Device & Visitor Tracking
+                                </h2>
+                                <Link
+                                    href="/admin/dashboard/settings/blocklist"
+                                    className="text-xs font-semibold text-blue-600 hover:underline"
+                                >
+                                    Manage Blacklist →
+                                </Link>
+                            </div>
+                            <div className="space-y-3">
+                                {/* Visitor ID */}
+                                <div className="p-3 sm:p-4 bg-slate-50 rounded-xl border border-slate-100">
+                                    <div className="flex items-center justify-between gap-2 mb-1">
+                                        <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Visitor ID</span>
+                                        {order.visitorId && (
+                                            <div className="flex items-center gap-1.5">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        navigator.clipboard?.writeText(order.visitorId);
+                                                        toast.success('Visitor ID copied');
+                                                    }}
+                                                    className="p-1 text-slate-400 hover:text-blue-600 cursor-pointer"
+                                                    title="Copy Visitor ID"
+                                                >
+                                                    <Copy className="w-3.5 h-3.5" />
+                                                </button>
+                                                {isEntityBlocked('visitorId', order.visitorId) ? (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleUnblockEntity(order.visitorId)}
+                                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-100 text-emerald-700 hover:bg-emerald-200 cursor-pointer"
+                                                    >
+                                                        <ShieldCheck className="w-3 h-3" /> Unblock
+                                                    </button>
+                                                ) : (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleOpenBlockModal('visitorId', order.visitorId)}
+                                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-rose-100 text-rose-700 hover:bg-rose-200 cursor-pointer"
+                                                    >
+                                                        <ShieldBan className="w-3 h-3" /> Block
+                                                    </button>
+                                                )}
+                                            </div>
+                                        )}
+                                    </div>
+                                    <p className="font-mono text-xs font-semibold text-slate-800 break-all">
+                                        {order.visitorId || <span className="text-slate-400 italic font-sans">Not captured</span>}
+                                    </p>
+                                </div>
+
+                                {/* Device Fingerprint */}
+                                <div className="p-3 sm:p-4 bg-slate-50 rounded-xl border border-slate-100">
+                                    <div className="flex items-center justify-between gap-2 mb-1">
+                                        <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Device Fingerprint</span>
+                                        {order.deviceFingerprint && (
+                                            <div className="flex items-center gap-1.5">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        navigator.clipboard?.writeText(order.deviceFingerprint);
+                                                        toast.success('Fingerprint copied');
+                                                    }}
+                                                    className="p-1 text-slate-400 hover:text-blue-600 cursor-pointer"
+                                                    title="Copy Fingerprint"
+                                                >
+                                                    <Copy className="w-3.5 h-3.5" />
+                                                </button>
+                                                {isEntityBlocked('fingerprint', order.deviceFingerprint) ? (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleUnblockEntity(order.deviceFingerprint)}
+                                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-100 text-emerald-700 hover:bg-emerald-200 cursor-pointer"
+                                                    >
+                                                        <ShieldCheck className="w-3 h-3" /> Unblock
+                                                    </button>
+                                                ) : (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleOpenBlockModal('fingerprint', order.deviceFingerprint)}
+                                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-rose-100 text-rose-700 hover:bg-rose-200 cursor-pointer"
+                                                    >
+                                                        <ShieldBan className="w-3 h-3" /> Block
+                                                    </button>
+                                                )}
+                                            </div>
+                                        )}
+                                    </div>
+                                    <p className="font-mono text-xs font-semibold text-amber-700 break-all">
+                                        {order.deviceFingerprint || <span className="text-slate-400 italic font-sans">Not captured</span>}
+                                    </p>
+                                </div>
+
+                                {/* IP Address */}
+                                <div className="p-3 sm:p-4 bg-slate-50 rounded-xl border border-slate-100">
+                                    <div className="flex items-center justify-between gap-2 mb-1">
+                                        <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">IP Address</span>
+                                        {order.ipAddress && (
+                                            <div className="flex items-center gap-1.5">
+                                                <a
+                                                    href={`https://ipinfo.io/${String(order.ipAddress).replace(/^::ffff:/, '').trim()}`}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="p-1 text-slate-400 hover:text-blue-600"
+                                                    title="Inspect on ipinfo.io"
+                                                >
+                                                    <ExternalLink className="w-3.5 h-3.5" />
+                                                </a>
+                                                {isEntityBlocked('ip', order.ipAddress) ? (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleUnblockEntity(order.ipAddress)}
+                                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-100 text-emerald-700 hover:bg-emerald-200 cursor-pointer"
+                                                    >
+                                                        <ShieldCheck className="w-3 h-3" /> Unblock
+                                                    </button>
+                                                ) : (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleOpenBlockModal('ip', order.ipAddress)}
+                                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-rose-100 text-rose-700 hover:bg-rose-200 cursor-pointer"
+                                                    >
+                                                        <ShieldBan className="w-3 h-3" /> Block
+                                                    </button>
+                                                )}
+                                            </div>
+                                        )}
+                                    </div>
+                                    <p className="font-mono text-xs font-semibold text-slate-800 break-all">
+                                        {order.ipAddress || <span className="text-slate-400 italic font-sans">N/A</span>}
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+
                         {/* Customer Courier & Fraud Record Stats */}
                         {(order.shippingAddress?.phone || (order.isGuestOrder && order.guestInfo?.phone) || (order.orderType === 'manual' && order.manualOrderInfo?.phone) || order.user?.phone) && (
                             <CustomerSteadfastStats 
@@ -2106,6 +2326,61 @@ export default function OrderDetailsPage() {
                                 Close & View Anyway
                             </button>
                         </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Quick Block Modal */}
+            {blockModal.open && (
+                <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+                    <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden">
+                        <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-rose-50/60">
+                            <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                                <ShieldBan className="w-5 h-5 text-rose-600" />
+                                Block {blockModal.type === 'visitorId' ? 'Visitor ID' : blockModal.type === 'fingerprint' ? 'Device Fingerprint' : blockModal.type.toUpperCase()}
+                            </h3>
+                            <button onClick={() => setBlockModal({ open: false, type: '', value: '' })} className="text-slate-400 hover:text-slate-600 cursor-pointer">
+                                <X className="w-5 h-5" />
+                            </button>
+                        </div>
+                        <form onSubmit={handleConfirmBlock} className="p-5 space-y-4">
+                            <div>
+                                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Target Value</label>
+                                <input type="text" value={blockModal.value} disabled className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono text-slate-600" />
+                            </div>
+                            <div>
+                                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Reason</label>
+                                <input type="text" value={blockReason} onChange={(e) => setBlockReason(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm" />
+                            </div>
+                            <div>
+                                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Message Shown to Blocked User</label>
+                                <input type="text" value={blockResponseMsg} onChange={(e) => setBlockResponseMsg(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm" />
+                            </div>
+                            <div>
+                                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Duration</label>
+                                <div className="flex items-center gap-4 mb-2">
+                                    <label className="flex items-center gap-2 text-sm cursor-pointer">
+                                        <input type="radio" checked={blockPermanent} onChange={() => setBlockPermanent(true)} />
+                                        <span>Permanent</span>
+                                    </label>
+                                    <label className="flex items-center gap-2 text-sm cursor-pointer">
+                                        <input type="radio" checked={!blockPermanent} onChange={() => setBlockPermanent(false)} />
+                                        <span>Custom Days</span>
+                                    </label>
+                                </div>
+                                {!blockPermanent && (
+                                    <input type="number" min="1" value={blockDays} onChange={(e) => setBlockDays(e.target.value)} placeholder="Number of days" className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm" required />
+                                )}
+                            </div>
+                            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                                <button type="button" onClick={() => setBlockModal({ open: false, type: '', value: '' })} className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 cursor-pointer">
+                                    Cancel
+                                </button>
+                                <button type="submit" disabled={blockingEntity} className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold disabled:opacity-50 cursor-pointer">
+                                    {blockingEntity ? 'Blocking...' : 'Confirm Block'}
+                                </button>
+                            </div>
+                        </form>
                     </div>
                 </div>
             )}

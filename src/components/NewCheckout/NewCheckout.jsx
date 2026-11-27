@@ -7,7 +7,7 @@ import { addressAPI, orderAPI, couponAPI, settingsAPI } from '@/services/api';
 import { useAppContext } from '@/context/AppContext';
 import toast from 'react-hot-toast';
 import { trackInitiateCheckout, trackPurchase } from '@/utils/metaPixel';
-import { identifyVisitorProfile } from '@/utils/visitorTracker';
+import { identifyVisitorProfile, getOrCreateVisitorId, getDeviceFingerprint } from '@/utils/visitorTracker';
 
 // Sanitizes phone numbers by stripping +880, +88, 880 (from autofill/copy-paste), non-digits, and capping at 11 digits
 export const sanitizePhoneNumber = (input = '') => {
@@ -42,7 +42,7 @@ export default function NewCheckout() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [stockOutError, setStockOutError] = useState(null);
   const [orderError, setOrderError] = useState(null);
-  const [supportBlockedModal, setSupportBlockedModal] = useState(false);
+  const [supportBlockedMessage, setSupportBlockedMessage] = useState(null);
 
   // Address State
   const [divisions, setDivisions] = useState([]);
@@ -325,7 +325,7 @@ export default function NewCheckout() {
 
     // Name validation: Silently block and show modal if any character repeats 3 or more times consecutively
     if (/(.)\1{2,}/iu.test(trimmedName)) {
-      setSupportBlockedModal(true);
+      setSupportBlockedMessage('আপনার অর্ডারটি এই মুহূর্তে নেওয়া যাচ্ছে না, দয়া করে আমাদের সাপোর্টে যোগাযোগ করুন।');
       return;
     }
 
@@ -380,9 +380,13 @@ export default function NewCheckout() {
       }
 
       if (typeof window !== 'undefined') {
-        const storedVisitorId = localStorage.getItem('kw_visitor_id');
-        if (storedVisitorId) {
-          orderData.visitorId = storedVisitorId;
+        const vid = getOrCreateVisitorId() || localStorage.getItem('kidsworld_vid') || localStorage.getItem('kw_visitor_id');
+        if (vid && vid !== 'server_placeholder') {
+          orderData.visitorId = vid;
+        }
+        const fp = getDeviceFingerprint();
+        if (fp && fp !== 'server_fp') {
+          orderData.deviceFingerprint = fp;
         }
       }
 
@@ -454,8 +458,8 @@ export default function NewCheckout() {
       } else {
         // Check if the error is an out of stock error or support blocked notice
         const errMsg = response?.message || 'Failed to place order';
-        if (errMsg.includes('সাপোর্টে যোগাযোগ করুন') || errMsg.includes('মুহূর্তে নেওয়া যাচ্ছে না')) {
-          setSupportBlockedModal(true);
+        if (response?.data?.isBlocked || errMsg.includes('সাপোর্টে যোগাযোগ করুন') || errMsg.includes('মুহূর্তে নেওয়া যাচ্ছে না') || errMsg.includes('blocked from placing orders')) {
+          setSupportBlockedMessage(errMsg);
         } else if (errMsg.includes('currently out of stock')) {
           setStockOutError(errMsg);
         } else {
@@ -471,8 +475,8 @@ export default function NewCheckout() {
         error?.message ||
         'An error occurred while placing the order. Please try again.';
 
-      if (errMsg.includes('সাপোর্টে যোগাযোগ করুন') || errMsg.includes('মুহূর্তে নেওয়া যাচ্ছে না')) {
-        setSupportBlockedModal(true);
+      if (error?.response?.data?.data?.isBlocked || error?.status === 403 || error?.response?.status === 403 || errMsg.includes('সাপোর্টে যোগাযোগ করুন') || errMsg.includes('মুহূর্তে নেওয়া যাচ্ছে না') || errMsg.includes('blocked from placing orders')) {
+        setSupportBlockedMessage(errMsg);
       } else if (errMsg.includes('currently out of stock')) {
         setStockOutError(errMsg);
       } else {
@@ -922,7 +926,7 @@ export default function NewCheckout() {
       </div>
       
       {/* Support / Order Blocked Notice Modal */}
-      {supportBlockedModal && (
+      {supportBlockedMessage && (
         <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
           <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl relative border border-slate-100 text-center animate-in zoom-in-95 duration-200">
             <div className="w-16 h-16 bg-amber-50 rounded-2xl flex items-center justify-center mx-auto mb-4 border border-amber-200 shadow-inner">
@@ -934,7 +938,7 @@ export default function NewCheckout() {
             </h3>
             
             <p className="text-sm text-gray-600 leading-relaxed mb-6 font-medium">
-              আপনার অর্ডারটি এই মুহূর্তে নেওয়া যাচ্ছে না, দয়া করে আমাদের সাপোর্টে যোগাযোগ করুন।
+              {supportBlockedMessage}
             </p>
 
             <div className="space-y-2.5">
@@ -946,7 +950,7 @@ export default function NewCheckout() {
               </a>
               <button
                 type="button"
-                onClick={() => setSupportBlockedModal(false)}
+                onClick={() => setSupportBlockedMessage(null)}
                 className="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold py-2.5 px-4 rounded-xl transition-colors cursor-pointer text-sm"
               >
                 বন্ধ করুন

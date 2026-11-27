@@ -15,6 +15,7 @@ import {
   Headphones,
   CreditCard,
   AlertOctagon,
+  ShieldBan,
 } from 'lucide-react';
 import { useAppContext } from '@/context/AppContext';
 import PermissionDenied from '@/components/Common/PermissionDenied';
@@ -161,6 +162,14 @@ export default function AdminSettingsPage() {
       icon: AlertOctagon,
       color: 'bg-red-100 text-red-600',
       href: '/admin/dashboard/settings/piprapay/logs'
+    },
+    {
+      id: 'blocklist',
+      title: 'Blacklist & Anti-Fraud',
+      description: 'Block IP, Phone, Visitor ID & Fingerprint',
+      icon: ShieldBan,
+      color: 'bg-rose-100 text-rose-600',
+      href: '/admin/dashboard/settings/blocklist'
     }
   ];
 
