@@ -48,6 +48,7 @@ import {
 import toast from 'react-hot-toast';
 import { formatDateForTable } from '@/utils/formatDate';
 import { orderAPI, blocklistAPI } from '@/services/api';
+import { CIDR_PRESETS, cleanIpv4, computeIpv4Cidr } from '@/utils/ipCidr';
 import OrderUpdateHistory from '@/components/Admin/OrderUpdateHistory';
 import CustomerSteadfastStats from '@/components/Admin/CustomerSteadfastStats';
 import SteadfastTimeline from '@/components/Admin/SteadfastTimeline';
@@ -125,14 +126,13 @@ export default function OrderDetailsPage() {
     const [blockDays, setBlockDays] = useState('');
     const [blockingEntity, setBlockingEntity] = useState(false);
     const [confirmRangeBlock, setConfirmRangeBlock] = useState(false);
+    const [cidrPrefix, setCidrPrefix] = useState('24');
+    const [customCidrMode, setCustomCidrMode] = useState(false);
 
     const getIpv4Slash24 = (ip) => {
-        if (!ip) return null;
-        const clean = String(ip).replace(/^::ffff:/, '').trim();
-        const parts = clean.split('.');
-        if (parts.length !== 4 || parts.some(p => !/^\d{1,3}$/.test(p) || Number(p) > 255)) return null;
-        if (clean === '127.0.0.1' || clean === '0.0.0.0') return null;
-        return `${parts[0]}.${parts[1]}.${parts[2]}.0/24`;
+        const clean = cleanIpv4(ip);
+        if (!clean || clean === '127.0.0.1' || clean === '0.0.0.0') return null;
+        return computeIpv4Cidr(clean, 24);
     };
 
     const fetchBlockedEntities = async () => {
@@ -156,6 +156,29 @@ export default function OrderDetailsPage() {
         setBlockPermanent(true);
         setBlockDays('');
         setConfirmRangeBlock(false);
+        setCustomCidrMode(false);
+        if (type === 'ip' && String(value).includes('/')) {
+            setCidrPrefix(String(value).split('/')[1] || '24');
+        } else {
+            setCidrPrefix('32');
+        }
+    };
+
+    const handleSelectModalCidr = (prefixVal, isCustom = false) => {
+        setCustomCidrMode(isCustom);
+        setCidrPrefix(String(prefixVal));
+        const baseIp = cleanIpv4(order?.ipAddress || blockModal.value);
+        if (!baseIp) return;
+        if (String(prefixVal) === '32') {
+            setBlockModal(prev => ({ ...prev, value: baseIp }));
+            setConfirmRangeBlock(false);
+        } else {
+            const computed = computeIpv4Cidr(baseIp, prefixVal);
+            if (computed) {
+                setBlockModal(prev => ({ ...prev, value: computed }));
+                setConfirmRangeBlock(false);
+            }
+        }
     };
 
     const handleConfirmBlock = async (e) => {
@@ -2383,8 +2406,59 @@ export default function OrderDetailsPage() {
                         <form onSubmit={handleConfirmBlock} className="p-5 space-y-4">
                             <div>
                                 <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Target Value</label>
-                                <input type="text" value={blockModal.value} disabled className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono text-slate-600" />
+                                <input
+                                    type="text"
+                                    value={blockModal.value}
+                                    onChange={(e) => setBlockModal(prev => ({ ...prev, value: e.target.value }))}
+                                    disabled={blockModal.type !== 'ip' || !customCidrMode}
+                                    className={`w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-mono ${blockModal.type === 'ip' && customCidrMode ? 'bg-white text-slate-800' : 'bg-slate-50 text-slate-600'}`}
+                                />
                             </div>
+                            {blockModal.type === 'ip' && cleanIpv4(blockModal.value) && (
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1.5">IP / CIDR Range Option</label>
+                                    <div className="flex flex-wrap gap-1.5">
+                                        <button
+                                            type="button"
+                                            onClick={() => handleSelectModalCidr('32', false)}
+                                            className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${!customCidrMode && cidrPrefix === '32' ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'}`}
+                                        >
+                                            Single IP
+                                        </button>
+                                        {CIDR_PRESETS.map(preset => (
+                                            <button
+                                                key={preset.prefix}
+                                                type="button"
+                                                onClick={() => handleSelectModalCidr(String(preset.prefix), false)}
+                                                className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${!customCidrMode && cidrPrefix === String(preset.prefix) ? 'bg-amber-600 text-white border-amber-600' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'}`}
+                                                title={preset.desc}
+                                            >
+                                                {preset.label} ({preset.desc})
+                                            </button>
+                                        ))}
+                                        <button
+                                            type="button"
+                                            onClick={() => handleSelectModalCidr(cidrPrefix === '32' ? '23' : cidrPrefix, true)}
+                                            className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${customCidrMode ? 'bg-blue-600 text-white border-blue-600' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'}`}
+                                        >
+                                            Custom
+                                        </button>
+                                    </div>
+                                    {customCidrMode && (
+                                        <div className="mt-2 flex items-center gap-2">
+                                            <span className="text-xs font-semibold text-slate-600">Prefix (/1 - /32):</span>
+                                            <input
+                                                type="number"
+                                                min="1"
+                                                max="32"
+                                                value={cidrPrefix}
+                                                onChange={(e) => handleSelectModalCidr(e.target.value, true)}
+                                                className="w-20 px-2.5 py-1 border border-slate-300 rounded-lg text-xs font-mono"
+                                            />
+                                        </div>
+                                    )}
+                                </div>
+                            )}
                             <div>
                                 <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Reason</label>
                                 <input type="text" value={blockReason} onChange={(e) => setBlockReason(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm" />

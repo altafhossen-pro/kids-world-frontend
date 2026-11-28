@@ -22,6 +22,7 @@ import {
 import toast from 'react-hot-toast';
 import { getCookie } from 'cookies-next';
 import { blocklistAPI } from '@/services/api';
+import { CIDR_PRESETS, cleanIpv4, computeIpv4Cidr } from '@/utils/ipCidr';
 import { useAppContext } from '@/context/AppContext';
 import PermissionDenied from '@/components/Common/PermissionDenied';
 import { formatDateForTable } from '@/utils/formatDate';
@@ -52,6 +53,26 @@ export default function BlocklistSettingsPage() {
   const [days, setDays] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [confirmRangeBlock, setConfirmRangeBlock] = useState(false);
+  const [customPrefix, setCustomPrefix] = useState('24');
+
+  const applyCidrToBlockValue = (prefixVal) => {
+    const clean = cleanIpv4(blockValue);
+    setCustomPrefix(String(prefixVal));
+    if (!clean) {
+      toast.error('Enter a valid IPv4 address first (e.g. 103.145.74.55)');
+      return;
+    }
+    if (String(prefixVal) === '32') {
+      setBlockValue(clean);
+      setConfirmRangeBlock(false);
+    } else {
+      const cidr = computeIpv4Cidr(clean, prefixVal);
+      if (cidr) {
+        setBlockValue(cidr);
+        setConfirmRangeBlock(false);
+      }
+    }
+  };
 
   const openAddModal = () => {
     setIsEditing(false);
@@ -407,9 +428,50 @@ export default function BlocklistSettingsPage() {
                   required
                 />
                 {blockType === 'ip' && (
-                  <p className="text-[11px] text-slate-400 mt-1">
-                    Single IP (e.g. 103.145.74.55) or subnet range (e.g. 103.145.74.0/24)
-                  </p>
+                  <div className="mt-2 space-y-2">
+                    <p className="text-[11px] text-slate-400">
+                      Single IP (103.145.74.55) or CIDR subnet range (103.145.74.0/24, /23, etc.)
+                    </p>
+                    {!isEditing && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => applyCidrToBlockValue('32')}
+                          className={`px-2 py-1 rounded-lg text-[11px] font-bold border cursor-pointer ${!blockValue.includes('/') ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'}`}
+                        >
+                          Single IP
+                        </button>
+                        {CIDR_PRESETS.map(p => (
+                          <button
+                            key={p.prefix}
+                            type="button"
+                            onClick={() => applyCidrToBlockValue(p.prefix)}
+                            className={`px-2 py-1 rounded-lg text-[11px] font-bold border cursor-pointer ${blockValue.endsWith(`/${p.prefix}`) ? 'bg-amber-600 text-white border-amber-600' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'}`}
+                            title={p.desc}
+                          >
+                            {p.label}
+                          </button>
+                        ))}
+                        <div className="flex items-center gap-1 ml-1">
+                          <span className="text-[11px] text-slate-500 font-semibold">/</span>
+                          <input
+                            type="number"
+                            min="1"
+                            max="32"
+                            value={customPrefix}
+                            onChange={(e) => {
+                              setCustomPrefix(e.target.value);
+                              if (cleanIpv4(blockValue) && Number(e.target.value) >= 1 && Number(e.target.value) <= 32) {
+                                applyCidrToBlockValue(e.target.value);
+                              }
+                            }}
+                            className="w-14 px-2 py-1 border border-slate-200 rounded-lg text-[11px] font-mono"
+                            title="Custom CIDR prefix (1-32)"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 )}
               </div>
               {blockType === 'ip' && blockValue.includes('/') && !isEditing && (
