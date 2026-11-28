@@ -51,6 +51,7 @@ export default function BlocklistSettingsPage() {
   const [isPermanent, setIsPermanent] = useState(true);
   const [days, setDays] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [confirmRangeBlock, setConfirmRangeBlock] = useState(false);
 
   const openAddModal = () => {
     setIsEditing(false);
@@ -60,6 +61,7 @@ export default function BlocklistSettingsPage() {
     setResponseMsg('আপনার অর্ডারটি এই মুহূর্তে নেওয়া যাচ্ছে না, দয়া করে আমাদের সাপোর্টে যোগাযোগ করুন।');
     setIsPermanent(true);
     setDays('');
+    setConfirmRangeBlock(false);
     setIsAddOpen(true);
   };
 
@@ -69,6 +71,7 @@ export default function BlocklistSettingsPage() {
     setBlockValue(item.value || '');
     setReason(item.reason || '');
     setResponseMsg(item.responseMsg || '');
+    setConfirmRangeBlock(true);
     if (item.expiresAt) {
       const diffDays = Math.max(1, Math.ceil((new Date(item.expiresAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24)));
       setIsPermanent(false);
@@ -113,6 +116,9 @@ export default function BlocklistSettingsPage() {
     e.preventDefault();
     if (!blockValue.trim()) {
       return toast.error('Please enter a value to block');
+    }
+    if (blockType === 'ip' && blockValue.includes('/') && !isEditing && !confirmRangeBlock) {
+      return toast.error('Please confirm the IP range warning checkbox first.');
     }
     setSubmitting(true);
     try {
@@ -395,12 +401,36 @@ export default function BlocklistSettingsPage() {
                   placeholder={
                     blockType === 'visitorId' ? 'vid_1764...' :
                     blockType === 'fingerprint' ? 'fp_8a9b...' :
-                    blockType === 'ip' ? '103.xxx.xxx.xxx' : '01XXXXXXXXX'
+                    blockType === 'ip' ? '103.xxx.xxx.xxx or 103.xxx.xxx.0/24' : '01XXXXXXXXX'
                   }
                   className={`w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 ${isEditing ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : ''}`}
                   required
                 />
+                {blockType === 'ip' && (
+                  <p className="text-[11px] text-slate-400 mt-1">
+                    Single IP (e.g. 103.145.74.55) or subnet range (e.g. 103.145.74.0/24)
+                  </p>
+                )}
               </div>
+              {blockType === 'ip' && blockValue.includes('/') && !isEditing && (
+                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 space-y-2">
+                  <p className="text-xs font-bold text-amber-900">
+                    Are you sure you want to confirm?
+                  </p>
+                  <p className="text-[11px] text-amber-800 leading-relaxed">
+                    ⚠️ সতর্কতা: এটি মোবাইল ডাটা (GP/Robi/Banglalink) এর IP হলে এই রেঞ্জের (২৫৬টি IP) অন্যান্য সাধারণ কাস্টমারও ব্লক হয়ে সমস্যা হতে পারে। শুধু ব্রডব্যান্ড ISP বা নিশ্চিত স্প্যাম রেঞ্জ হলেই কনফার্ম করুন।
+                  </p>
+                  <label className="flex items-start gap-2 text-xs font-semibold text-amber-900 cursor-pointer pt-1">
+                    <input
+                      type="checkbox"
+                      checked={confirmRangeBlock}
+                      onChange={(e) => setConfirmRangeBlock(e.target.checked)}
+                      className="mt-0.5 rounded text-rose-600"
+                    />
+                    <span>Yes, I am sure and want to block this IP range</span>
+                  </label>
+                </div>
+              )}
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase mb-1.5">Reason (Admin Note)</label>
                 <input

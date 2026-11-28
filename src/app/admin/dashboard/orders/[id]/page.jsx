@@ -124,6 +124,16 @@ export default function OrderDetailsPage() {
     const [blockPermanent, setBlockPermanent] = useState(true);
     const [blockDays, setBlockDays] = useState('');
     const [blockingEntity, setBlockingEntity] = useState(false);
+    const [confirmRangeBlock, setConfirmRangeBlock] = useState(false);
+
+    const getIpv4Slash24 = (ip) => {
+        if (!ip) return null;
+        const clean = String(ip).replace(/^::ffff:/, '').trim();
+        const parts = clean.split('.');
+        if (parts.length !== 4 || parts.some(p => !/^\d{1,3}$/.test(p) || Number(p) > 255)) return null;
+        if (clean === '127.0.0.1' || clean === '0.0.0.0') return null;
+        return `${parts[0]}.${parts[1]}.${parts[2]}.0/24`;
+    };
 
     const fetchBlockedEntities = async () => {
         try {
@@ -145,10 +155,14 @@ export default function OrderDetailsPage() {
         setBlockReason(`Blocked from Order #${order?.orderId || order?._id}`);
         setBlockPermanent(true);
         setBlockDays('');
+        setConfirmRangeBlock(false);
     };
 
     const handleConfirmBlock = async (e) => {
         e.preventDefault();
+        if (blockModal.type === 'ip' && String(blockModal.value).includes('/') && !confirmRangeBlock) {
+            return toast.error('Please confirm the IP range warning checkbox first.');
+        }
         setBlockingEntity(true);
         try {
             const token = getCookie('token');
@@ -1536,6 +1550,29 @@ export default function OrderDetailsPage() {
                                                         <ShieldBan className="w-3 h-3" /> Block
                                                     </button>
                                                 )}
+                                                {(() => {
+                                                    const ip24 = getIpv4Slash24(order.ipAddress);
+                                                    if (!ip24) return null;
+                                                    return isEntityBlocked('ip', ip24) ? (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleUnblockEntity(ip24)}
+                                                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-100 text-emerald-700 hover:bg-emerald-200 cursor-pointer"
+                                                            title={`Unblock ${ip24}`}
+                                                        >
+                                                            <ShieldCheck className="w-3 h-3" /> Unblock /24
+                                                        </button>
+                                                    ) : (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleOpenBlockModal('ip', ip24)}
+                                                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-100 text-amber-800 hover:bg-amber-200 cursor-pointer"
+                                                            title={`Block entire subnet ${ip24}`}
+                                                        >
+                                                            <ShieldBan className="w-3 h-3" /> Block /24
+                                                        </button>
+                                                    );
+                                                })()}
                                             </div>
                                         )}
                                     </div>
@@ -2372,6 +2409,25 @@ export default function OrderDetailsPage() {
                                     <input type="number" min="1" value={blockDays} onChange={(e) => setBlockDays(e.target.value)} placeholder="Number of days" className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm" required />
                                 )}
                             </div>
+                            {blockModal.type === 'ip' && String(blockModal.value).includes('/') && (
+                                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 space-y-2">
+                                    <p className="text-xs font-bold text-amber-900">
+                                        Are you sure you want to confirm?
+                                    </p>
+                                    <p className="text-[11px] text-amber-800 leading-relaxed">
+                                        ⚠️ সতর্কতা: এটি মোবাইল ডাটা (GP/Robi/Banglalink) এর IP হলে এই রেঞ্জের (২৫৬টি IP) অন্যান্য সাধারণ কাস্টমারও ব্লক হয়ে সমস্যা হতে পারে। শুধু ব্রডব্যান্ড ISP বা নিশ্চিত স্প্যাম রেঞ্জ হলেই কনফার্ম করুন।
+                                    </p>
+                                    <label className="flex items-start gap-2 text-xs font-semibold text-amber-900 cursor-pointer pt-1">
+                                        <input
+                                            type="checkbox"
+                                            checked={confirmRangeBlock}
+                                            onChange={(e) => setConfirmRangeBlock(e.target.checked)}
+                                            className="mt-0.5 rounded text-rose-600"
+                                        />
+                                        <span>Yes, I am sure and want to block this IP range</span>
+                                    </label>
+                                </div>
+                            )}
                             <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
                                 <button type="button" onClick={() => setBlockModal({ open: false, type: '', value: '' })} className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 cursor-pointer">
                                     Cancel
