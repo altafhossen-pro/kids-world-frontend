@@ -1037,41 +1037,71 @@ export default function OrderDetailsPage() {
                     <div className="xl:col-span-3 space-y-8">
                         {/* Order Progress Timeline */}
                         <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6">
-                            <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-4 sm:mb-8 gap-2 sm:gap-0">
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-5 gap-1 sm:gap-0">
                                 <h2 className="text-lg sm:text-xl font-bold text-slate-900">Order Progress</h2>
-                                <span className="text-sm text-slate-500">Track your order status</span>
+                                <span className="text-xs sm:text-sm text-slate-500">Track your order status</span>
                             </div>
 
-                            <div className="relative">
-                                <div className="absolute left-5 top-8 bottom-8 w-0.5 bg-slate-200"></div>
-                                <div className="space-y-8">
-                                    {getStatusTimeline(order.status).map((step, index) => (
-                                        <div key={step.step} className="relative flex items-start">
-                                            <div className={`relative z-10 flex items-center justify-center w-10 h-10 rounded-full border-4 ${step.completed
-                                                ? 'bg-emerald-500 border-emerald-500'
-                                                : 'bg-white border-slate-300'
-                                                }`}>
-                                                {step.completed ? (
-                                                    <CheckCircle className="h-5 w-5 text-white" />
-                                                ) : (
-                                                    <div className="w-2 h-2 bg-slate-300 rounded-full"></div>
-                                                )}
-                                            </div>
-                                            <div className="ml-6">
-                                                <div className={`text-lg font-semibold ${step.completed ? 'text-slate-900' : 'text-slate-500'
-                                                    }`}>
-                                                    {step.label}
-                                                </div>
-                                                {step.completed && (
-                                                    <div className="text-sm text-emerald-600 mt-1 font-medium">
-                                                        ✓ Completed
+                            {(() => {
+                                const steps = getStatusTimeline(order.status);
+                                return (
+                                    <div className="overflow-x-auto pb-1">
+                                        <div className="relative flex items-start justify-between min-w-[480px]">
+                                            {steps.map((step, index) => {
+                                                const isLast = index === steps.length - 1;
+                                                const nextCompleted = !isLast && steps[index + 1]?.completed;
+                                                return (
+                                                    <div key={step.step} className="relative flex-1 flex flex-col items-center text-center px-1">
+                                                        {/* Horizontal connector line to next step */}
+                                                        {!isLast && (
+                                                            <div
+                                                                className={`absolute top-5 left-1/2 w-full h-0.5 z-0 ${
+                                                                    step.completed && nextCompleted
+                                                                        ? 'bg-emerald-500'
+                                                                        : step.completed
+                                                                            ? 'bg-emerald-200'
+                                                                            : 'bg-slate-200'
+                                                                }`}
+                                                            />
+                                                        )}
+
+                                                        {/* Step Circle */}
+                                                        <div
+                                                            className={`relative z-10 flex items-center justify-center w-10 h-10 rounded-full border-4 transition-colors ${
+                                                                step.completed
+                                                                    ? 'bg-emerald-500 border-emerald-500 shadow-sm shadow-emerald-200'
+                                                                    : 'bg-white border-slate-300'
+                                                            }`}
+                                                        >
+                                                            {step.completed ? (
+                                                                <CheckCircle className="h-5 w-5 text-white" />
+                                                            ) : (
+                                                                <div className="w-2 h-2 bg-slate-300 rounded-full" />
+                                                            )}
+                                                        </div>
+
+                                                        {/* Step Label & Status */}
+                                                        <div className="mt-2.5">
+                                                            <div
+                                                                className={`text-xs sm:text-sm font-semibold leading-tight ${
+                                                                    step.completed ? 'text-slate-900' : 'text-slate-500'
+                                                                }`}
+                                                            >
+                                                                {step.label}
+                                                            </div>
+                                                            {step.completed && (
+                                                                <div className="text-[11px] text-emerald-600 mt-0.5 font-medium">
+                                                                    ✓ Completed
+                                                                </div>
+                                                            )}
+                                                        </div>
                                                     </div>
-                                                )}
-                                            </div>
+                                                );
+                                            })}
                                         </div>
-                                    ))}
-                                </div>
-                            </div>
+                                    </div>
+                                );
+                            })()}
                         </div>
 
                         {/* Order Items */}

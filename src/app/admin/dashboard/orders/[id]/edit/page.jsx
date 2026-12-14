@@ -46,6 +46,7 @@ export default function OrderEditPage() {
     const [saving, setSaving] = useState(false);
     const [products, setProducts] = useState([]);
     const [searchTerm, setSearchTerm] = useState('');
+    const [searchingProducts, setSearchingProducts] = useState(false);
     const [showProductSearch, setShowProductSearch] = useState(false);
     const [selectedProduct, setSelectedProduct] = useState(null);
     const [selectedVariant, setSelectedVariant] = useState(null);
@@ -124,16 +125,32 @@ export default function OrderEditPage() {
         }
     };
 
-    const fetchProducts = async () => {
+    const fetchProducts = async (query = '') => {
         try {
-            const data = await productAPI.getProducts({ limit: 100 });
+            setSearchingProducts(true);
+            const params = { limit: query.trim() ? 50 : 100 };
+            if (query.trim()) {
+                params.search = query.trim();
+            }
+            const data = await productAPI.getProducts(params);
             if (data.success) {
-                setProducts(data.data);
+                setProducts(data.data || []);
             }
         } catch (error) {
             console.error('Error fetching products:', error);
+        } finally {
+            setSearchingProducts(false);
         }
     };
+
+    // Debounced live product search (by name or SKU) when search modal is open
+    useEffect(() => {
+        if (!showProductSearch) return;
+        const timer = setTimeout(() => {
+            fetchProducts(searchTerm);
+        }, 300);
+        return () => clearTimeout(timer);
+    }, [searchTerm, showProductSearch]);
 
     const handleInputChange = (field, value) => {
         setFormData(prev => ({
@@ -902,21 +919,32 @@ export default function OrderEditPage() {
                             </button>
                         </div>
 
-                        <div className="mb-4">
+                        <div className="mb-4 relative">
                             <input
                                 type="text"
-                                placeholder="Search products..."
+                                placeholder="Search products by name or SKU..."
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
                                 className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                autoFocus
                             />
+                            {searchingProducts && (
+                                <span className="absolute right-3 top-2.5 text-xs text-blue-600 font-medium">
+                                    Searching...
+                                </span>
+                            )}
                         </div>
 
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
                             {products
-                                .filter(product =>
-                                    product.title.toLowerCase().includes(searchTerm.toLowerCase())
-                                )
+                                .filter(product => {
+                                    const q = searchTerm.trim().toLowerCase();
+                                    if (!q) return true;
+                                    const titleMatch = (product.title || '').toLowerCase().includes(q);
+                                    const singleSkuMatch = (product.singleVariant?.sku || '').toLowerCase().includes(q);
+                                    const variantSkuMatch = Array.isArray(product.variants) && product.variants.some(v => (v.sku || '').toLowerCase().includes(q));
+                                    return titleMatch || singleSkuMatch || variantSkuMatch;
+                                })
                                 .map(product => (
                                     <div
                                         key={product._id}
