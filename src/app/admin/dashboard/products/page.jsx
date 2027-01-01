@@ -9,6 +9,7 @@ import { productAPI } from '@/services/api'
 import DeleteConfirmationModal from '@/components/Common/DeleteConfirmationModal'
 import ShareModal from '@/components/Common/ShareModal'
 import PermissionDenied from '@/components/Common/PermissionDenied'
+import ProductExportModal from '@/components/Admin/ProductExportModal'
 import { useAppContext } from '@/context/AppContext'
 
 export default function AdminProductsPage() {
@@ -32,7 +33,7 @@ export default function AdminProductsPage() {
     const [limit, setLimit] = useState(10)
     const [isCustomLimit, setIsCustomLimit] = useState(false)
     const [customLimitVal, setCustomLimitVal] = useState('')
-    const [exporting, setExporting] = useState(false)
+    const [showExportModal, setShowExportModal] = useState(false)
     const [hoveredImage, setHoveredImage] = useState(null)
 
     const fetchProducts = useCallback(async () => {
@@ -297,78 +298,6 @@ export default function AdminProductsPage() {
         )
     }
 
-    const handleExportCSV = async () => {
-        try {
-            setExporting(true);
-            const token = getCookie('token');
-            const toastId = toast.loading('Fetching products for export...');
-
-            // Fetch all products (limit high enough to get all)
-            const data = await productAPI.getAdminProducts({ page: 1, limit: 100000 }, token);
-
-            if (!data.success) {
-                toast.error('Failed to fetch products for export', { id: toastId });
-                return;
-            }
-
-            toast.loading('Generating CSV...', { id: toastId });
-
-            const allProducts = data.data || [];
-
-            // CSV Headers
-            const headers = ['Product Name', 'Slug', 'Category', 'Status', 'Variant/SKU', 'Original Price', 'Current Price', 'Stock'];
-
-            // Convert product data to CSV rows
-            const csvRows = [];
-            csvRows.push(headers.join(','));
-
-            allProducts.forEach(product => {
-                const baseName = `"${product.title?.replace(/"/g, '""') || ''}"`;
-                const slug = product.slug || '';
-                const category = typeof product.category === 'object' ? product.category?.name : (product.category || '');
-                const status = product.status || '';
-
-                // If product has variants, create a row for each variant
-                if (product.variants && product.variants.length > 0) {
-                    product.variants.forEach(variant => {
-                        const variantAttrs = variant.attributes?.map(a => `${a.name}:${a.value}`).join(' | ') || '';
-                        const sku = variant.sku || variantAttrs;
-                        const origPrice = variant.originalPrice || '';
-                        const currPrice = variant.currentPrice || '';
-                        const stock = variant.stockQuantity || 0;
-
-                        csvRows.push(`${baseName},${slug},${category},${status},"${sku}",${origPrice},${currPrice},${stock}`);
-                    });
-                } else {
-                    // No variants, just base product
-                    const origPrice = product.originalPrice || '';
-                    const currPrice = product.basePrice || product.currentPrice || '';
-                    const stock = product.calculatedTotalStock || product.totalStock || 0;
-
-                    csvRows.push(`${baseName},${slug},${category},${status},"",${origPrice},${currPrice},${stock}`);
-                }
-            });
-
-            // Create Blob and download
-            const csvContent = csvRows.join('\n');
-            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            link.setAttribute('href', url);
-            link.setAttribute('download', `products_export_${new Date().toISOString().split('T')[0]}.csv`);
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-
-            toast.success('Export completed successfully!', { id: toastId });
-        } catch (error) {
-            console.error('Export error:', error);
-            toast.error('An error occurred during export');
-        } finally {
-            setExporting(false);
-        }
-    };
-
     return (
         <div className="space-y-6">
             {/* Header */}
@@ -382,12 +311,11 @@ export default function AdminProductsPage() {
                     </div>
                     <div className="flex items-center space-x-3">
                         <button
-                            onClick={handleExportCSV}
-                            disabled={exporting}
-                            className="inline-flex items-center px-4 py-2 bg-green-600 text-white text-sm font-medium rounded-lg hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition-colors duration-200 disabled:opacity-50 cursor-pointer"
+                            onClick={() => setShowExportModal(true)}
+                            className="inline-flex items-center px-4 py-2 bg-green-600 text-white text-sm font-medium rounded-lg hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition-colors duration-200 cursor-pointer"
                         >
                             <Download className="h-4 w-4 mr-2" />
-                            {exporting ? 'Exporting...' : 'Export Products'}
+                            Export Products
                         </button>
                         {hasPermission('product', 'create') && (
                             <Link
@@ -817,6 +745,19 @@ export default function AdminProductsPage() {
                     title="Share Product"
                 />
             )}
+
+            {/* Export Products Modal */}
+            <ProductExportModal
+                isOpen={showExportModal}
+                onClose={() => setShowExportModal(false)}
+                selectedIds={selectedProducts}
+                totalCount={total}
+                activeFilters={{
+                    search: searchTerm,
+                    status: filterStatus,
+                    type: filterType,
+                }}
+            />
 
             {/* Hover Image Modal */}
             {hoveredImage && (
