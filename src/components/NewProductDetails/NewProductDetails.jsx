@@ -68,6 +68,7 @@ export default function NewProductDetails({ productSlug, initialProduct = null }
 
   // Interaction States
   const [selectedImage, setSelectedImage] = useState(0);
+  const [thumbSwiperReady, setThumbSwiperReady] = useState(false);
   const [quantity, setQuantity] = useState(1);
   const [wishlisted, setWishlisted] = useState(false);
   const [zoomStyle, setZoomStyle] = useState({ display: 'none' });
@@ -554,7 +555,17 @@ export default function NewProductDetails({ productSlug, initialProduct = null }
 
             {/* Thumbnails */}
             {images.length > 1 && (
-              <div className="relative px-8 mt-4">
+              <div className="relative px-8 mt-4 overflow-hidden">
+                {!thumbSwiperReady && (
+                  <div className="grid grid-cols-4 gap-3">
+                    {Array.from({ length: Math.min(images.length, 4) }).map((_, idx) => (
+                      <div
+                        key={idx}
+                        className="w-full aspect-square rounded-xl bg-gray-100 animate-pulse border border-gray-100"
+                      />
+                    ))}
+                  </div>
+                )}
                 <Swiper
                   modules={[Navigation]}
                   navigation={{
@@ -564,7 +575,9 @@ export default function NewProductDetails({ productSlug, initialProduct = null }
                   spaceBetween={12}
                   slidesPerView={4}
                   loop={true}
-                  className="thumb-swiper"
+                  onSwiper={() => setThumbSwiperReady(true)}
+                  onInit={() => setThumbSwiperReady(true)}
+                  className={`thumb-swiper ${!thumbSwiperReady ? '!absolute !inset-x-8 !top-0 opacity-0 pointer-events-none' : 'opacity-100 transition-opacity duration-200'}`}
                 >
                   {images.map((img, i) => (
                     <SwiperSlide key={i}>
