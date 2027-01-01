@@ -9,15 +9,29 @@ import {
   ZoomIn, CheckCircle2, Package
 } from 'lucide-react';
 import { useAppContext } from '@/context/AppContext';
-import { productAPI, reviewAPI } from '@/services/api';
+import { productAPI, reviewAPI, settingsAPI } from '@/services/api';
 import { getProductPrice } from '@/utils/productUtils';
 import ProductCard from '@/components/NewHomepage/Products/ProductCard';
 import toast from 'react-hot-toast';
-import { trackViewContent } from '@/utils/metaPixel';
+import { trackViewContent, trackContact } from '@/utils/metaPixel';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { Navigation } from 'swiper/modules';
 import 'swiper/css';
 import 'swiper/css/navigation';
+
+// Official WhatsApp Icon SVG
+const WhatsAppIcon = ({ className = "w-5 h-5" }) => (
+  <svg viewBox="0 0 24 24" className={className} fill="currentColor" aria-hidden="true">
+    <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/>
+  </svg>
+);
+
+// Official Messenger Icon SVG
+const MessengerIcon = ({ className = "w-5 h-5" }) => (
+  <svg viewBox="0 0 24 24" className={className} fill="currentColor" aria-hidden="true">
+    <path d="M12 0C5.373 0 0 4.974 0 11.111c0 3.498 1.744 6.614 4.469 8.654V24l4.088-2.242c1.085.3 2.241.464 3.443.464 6.627 0 12-4.975 12-11.111C24 4.974 18.627 0 12 0zm1.191 14.963l-3.055-3.26-5.963 3.26 6.559-6.963 3.13 3.259 5.888-3.259-6.559 6.963z"/>
+  </svg>
+);
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 const StarRow = ({ rating, size = 'sm' }) => {
@@ -69,6 +83,7 @@ export default function NewProductDetails({ productSlug, initialProduct = null }
   // Interaction States
   const [selectedImage, setSelectedImage] = useState(0);
   const [thumbSwiperReady, setThumbSwiperReady] = useState(false);
+  const [supportWhatsapp, setSupportWhatsapp] = useState('8801633075357');
   const [quantity, setQuantity] = useState(1);
   const [wishlisted, setWishlisted] = useState(false);
   const [zoomStyle, setZoomStyle] = useState({ display: 'none' });
@@ -167,6 +182,19 @@ export default function NewProductDetails({ productSlug, initialProduct = null }
 
       // Fetch reviews in the background
       loadReviews(p._id);
+
+      // Fetch WhatsApp support number in the background
+      settingsAPI.getSupportSettings()
+        .then(supRes => {
+          const rawWa = supRes?.data?.whatsapp?.phoneNumber;
+          if (supRes?.success && rawWa) {
+            const digits = rawWa.replace(/[^0-9]/g, '');
+            if (digits) {
+              setSupportWhatsapp(digits.startsWith('01') ? `88${digits}` : digits);
+            }
+          }
+        })
+        .catch(() => {});
     };
 
     if (initialProduct && initialProduct.slug === productSlug) {
@@ -731,49 +759,77 @@ export default function NewProductDetails({ productSlug, initialProduct = null }
               </div>
             )}
 
-            {/* Quantity */}
-            <div>
-              <p className="text-sm font-bold text-gray-700 mb-2.5">Quantity</p>
-              <div className="inline-flex items-center bg-gray-50 border border-gray-200 rounded-xl overflow-hidden h-12">
+            {/* Quantity & Action Buttons */}
+            <div className="pt-4 pb-2">
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 sm:gap-3">
+                {/* Quantity */}
+                <div className="inline-flex items-center bg-gray-50 border border-gray-200 rounded-xl overflow-hidden h-12 shrink-0">
+                  <button
+                    onClick={() => setQuantity(q => Math.max(1, q - 1))}
+                    aria-label="Decrease quantity"
+                    className="px-3 sm:px-3.5 h-full text-gray-500 hover:bg-gray-100 transition-colors cursor-pointer"
+                  >
+                    <Minus className="w-4 h-4" />
+                  </button>
+                  <span className="px-3.5 sm:px-4 font-bold text-gray-800 text-base sm:text-lg min-w-[2.5rem] text-center">{quantity}</span>
+                  <button
+                    onClick={() => {
+                      if (quantity >= stockQuantity) {
+                        import('react-hot-toast').then(m => m.default.error(`Only ${stockQuantity} quantity available`));
+                      } else {
+                        setQuantity(q => q + 1);
+                      }
+                    }}
+                    aria-label="Increase quantity"
+                    className={`px-3 sm:px-3.5 h-full text-gray-500 transition-colors ${quantity >= stockQuantity ? 'opacity-50 bg-gray-100 cursor-not-allowed' : 'hover:bg-gray-100 cursor-pointer'}`}
+                  >
+                    <Plus className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {/* Add to Cart */}
                 <button
-                  onClick={() => setQuantity(q => Math.max(1, q - 1))}
-                  className="px-4 h-full text-gray-500 hover:bg-gray-100 transition-colors cursor-pointer"
+                  onClick={handleAddToCart}
+                  disabled={isOutOfStock}
+                  className={`flex-1 min-w-[130px] h-12 px-3 flex items-center justify-center gap-1.5 sm:gap-2 font-bold text-sm sm:text-base rounded-xl transition-all whitespace-nowrap ${isOutOfStock ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-200 cursor-pointer'}`}
                 >
-                  <Minus className="w-4 h-4" />
+                  <ShoppingCart className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" /> {isOutOfStock ? 'Out of Stock' : 'Add to Cart'}
                 </button>
-                <span className="px-5 font-bold text-gray-800 text-lg min-w-[3rem] text-center">{quantity}</span>
+
+                {/* Buy Now */}
                 <button
-                  onClick={() => {
-                    if (quantity >= stockQuantity) {
-                      import('react-hot-toast').then(m => m.default.error(`Only ${stockQuantity} quantity available`));
-                    } else {
-                      setQuantity(q => q + 1);
-                    }
-                  }}
-                  className={`px-4 h-full text-gray-500 transition-colors ${quantity >= stockQuantity ? 'opacity-50 bg-gray-100 cursor-not-allowed' : 'hover:bg-gray-100 cursor-pointer'}`}
+                  onClick={handleBuyNow}
+                  disabled={isOutOfStock}
+                  className={`flex-1 min-w-[120px] h-12 px-3 flex items-center justify-center gap-1.5 sm:gap-2 font-bold text-sm sm:text-base rounded-xl transition-colors shadow-lg whitespace-nowrap ${isOutOfStock ? 'hidden' : 'bg-orange-500 hover:bg-orange-600 text-white shadow-orange-100 cursor-pointer'}`}
                 >
-                  <Plus className="w-4 h-4" />
+                  <Package className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" /> Buy Now
                 </button>
               </div>
-            </div>
 
-            {/* Action Buttons */}
-            <div className="flex flex-row gap-2 sm:gap-3 py-4">
-              <button
-                onClick={handleAddToCart}
-                disabled={isOutOfStock}
-                className={`flex-1 h-12 flex items-center justify-center gap-1 sm:gap-2 font-bold text-sm sm:text-base rounded-xl transition-all ${isOutOfStock ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-200 cursor-pointer'}`}
-              >
-                <ShoppingCart className="w-4 h-4 sm:w-5 sm:h-5" /> {isOutOfStock ? 'Out of Stock' : 'Add to Cart'}
-              </button>
+              {/* WhatsApp & Messenger Order Buttons */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-3">
+                <a
+                  href={`https://wa.me/${supportWhatsapp}?text=${encodeURIComponent(`Assalamu Alaikum, I want to order:\n*${product.title}*${[selectedColor, selectedSize].filter(Boolean).length ? `\nVariant: ${[selectedColor, selectedSize].filter(Boolean).join(', ')}` : ''}\nQuantity: ${quantity}\nPrice: ৳${(displayPrice * quantity).toLocaleString()}\nLink: ${typeof window !== 'undefined' ? window.location.href : `https://www.kidsworldbd.com/product/${productSlug}`}`)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => trackContact('WhatsApp Order', { product: product.title })}
+                  className="h-11 px-4 flex items-center justify-center gap-2 rounded-xl border border-[#25D366]/40 bg-[#25D366]/10 hover:bg-[#25D366]/15 text-[#128C7E] font-bold text-sm transition-colors"
+                >
+                  <WhatsAppIcon className="w-5 h-5 text-[#25D366] shrink-0" />
+                  <span>Order on WhatsApp</span>
+                </a>
 
-              <button
-                onClick={handleBuyNow}
-                disabled={isOutOfStock}
-                className={`flex-1 flex items-center justify-center gap-1 sm:gap-2 h-12 font-bold text-sm sm:text-base rounded-xl transition-colors shadow-lg ${isOutOfStock ? 'hidden' : 'bg-orange-500 hover:bg-orange-600 text-white shadow-orange-100 cursor-pointer'}`}
-              >
-                <Package className="w-4 h-4 sm:w-5 sm:h-5" /> Buy Now
-              </button>
+                <a
+                  href="https://m.me/kidsworldgulshan"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => trackContact('Messenger Order', { product: product.title })}
+                  className="h-11 px-4 flex items-center justify-center gap-2 rounded-xl border border-[#0084FF]/35 bg-[#0084FF]/10 hover:bg-[#0084FF]/15 text-[#006AFF] font-bold text-sm transition-colors"
+                >
+                  <MessengerIcon className="w-5 h-5 text-[#0084FF] shrink-0" />
+                  <span>Order on Messenger</span>
+                </a>
+              </div>
             </div>
 
 
