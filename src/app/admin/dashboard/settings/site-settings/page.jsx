@@ -14,6 +14,7 @@ export default function SiteSettingsPage() {
 
     const [formData, setFormData] = useState({
         logoUrl: '',
+        faviconUrl: '',
         ogImage: '',
         isVideoAutoplayEnabled: true,
         trendingSortOrder: 'latest',
@@ -31,6 +32,7 @@ export default function SiteSettingsPage() {
             if (res.success && res.data) {
                 setFormData({
                     logoUrl: res.data.logoUrl || '',
+                    faviconUrl: res.data.faviconUrl || '',
                     ogImage: res.data.ogImage || '',
                     isVideoAutoplayEnabled: res.data.isVideoAutoplayEnabled ?? true,
                     trendingSortOrder: res.data.trendingSortOrder || 'latest',
@@ -166,7 +168,7 @@ export default function SiteSettingsPage() {
                                         />
                                         <button
                                             type="button"
-                                            onClick={handleRemoveImage}
+                                            onClick={() => handleRemoveImage('logoUrl')}
                                             className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 hover:bg-red-600 transition-colors"
                                         >
                                             <X className="w-4 h-4" />
@@ -183,6 +185,89 @@ export default function SiteSettingsPage() {
                                         type="file"
                                         accept="image/*"
                                         onChange={(e) => handleImageUpload(e, 'logoUrl')}
+                                        disabled={uploading}
+                                        className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 disabled:opacity-50"
+                                    />
+                                    {uploading && (
+                                        <p className="mt-1 text-sm text-blue-600">Uploading...</p>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Site Favicon Section */}
+                    <div>
+                        <h2 className="text-lg font-semibold text-gray-900 mb-4 flex items-center">
+                            <ImageIcon className="w-5 h-5 mr-2 text-gray-500" />
+                            Site Favicon
+                        </h2>
+
+                        <div className="bg-gray-50 p-4 rounded-lg border border-gray-100">
+                            <div className="mb-4">
+                                <label className="block text-sm font-medium text-gray-700 mb-2">
+                                    Favicon URL
+                                </label>
+                                <input
+                                    type="url"
+                                    name="faviconUrl"
+                                    value={formData.faviconUrl}
+                                    onChange={handleChange}
+                                    placeholder="https://example.com/favicon.png"
+                                    className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-pink-500 focus:border-blue-500 transition-colors"
+                                />
+                                <p className="mt-2 text-xs text-gray-500">
+                                    Paste a favicon URL or upload an icon below. (Recommended: Square PNG, ICO, or SVG — 32x32px or 64x64px)
+                                </p>
+                            </div>
+
+                            <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+                                {formData.faviconUrl ? (
+                                    <div className="flex items-center gap-4">
+                                        <div className="relative">
+                                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                                            <img
+                                                src={formData.faviconUrl}
+                                                alt="Favicon Preview"
+                                                className="w-16 h-16 object-contain bg-white border border-gray-200 rounded-lg p-1.5"
+                                                onError={(e) => { e.target.src = '/images/placeholder.png' }}
+                                            />
+                                            <button
+                                                type="button"
+                                                onClick={() => handleRemoveImage('faviconUrl')}
+                                                className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 hover:bg-red-600 transition-colors cursor-pointer"
+                                            >
+                                                <X className="w-3.5 h-3.5" />
+                                            </button>
+                                        </div>
+
+                                        {/* Browser Tab Live Preview */}
+                                        <div className="bg-slate-200/80 px-3 pt-2 pb-1.5 rounded-t-lg border border-slate-300 shadow-inner">
+                                            <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-md shadow-xs border border-slate-200 min-w-[160px]">
+                                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                                <img
+                                                    src={formData.faviconUrl}
+                                                    alt="Tab Icon"
+                                                    className="w-4 h-4 object-contain shrink-0"
+                                                />
+                                                <span className="text-xs font-medium text-slate-700 truncate max-w-[120px]">
+                                                    Kids World BD
+                                                </span>
+                                            </div>
+                                            <span className="block text-[10px] text-slate-500 mt-1 text-center">Browser Tab Preview</span>
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <div className="w-16 h-16 bg-gray-100 rounded-lg flex items-center justify-center border-2 border-dashed border-gray-300">
+                                        <ImageIcon className="w-6 h-6 text-gray-400" />
+                                    </div>
+                                )}
+
+                                <div className="flex-1 mt-1">
+                                    <input
+                                        type="file"
+                                        accept="image/png,image/x-icon,image/svg+xml,image/webp,image/*"
+                                        onChange={(e) => handleImageUpload(e, 'faviconUrl')}
                                         disabled={uploading}
                                         className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 disabled:opacity-50"
                                     />

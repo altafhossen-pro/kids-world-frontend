@@ -49,9 +49,9 @@ export const generateMetadata = (pageKey, dynamicData = {}) => {
       images: [dynamicData.image || siteConfig.defaults.image],
     },
     icons: {
-      icon: siteConfig.defaults.favicon,
-      shortcut: siteConfig.defaults.favicon,
-      apple: siteConfig.defaults.favicon,
+      icon: dynamicData.favicon || siteConfig.defaults.favicon,
+      shortcut: dynamicData.favicon || siteConfig.defaults.favicon,
+      apple: dynamicData.favicon || siteConfig.defaults.favicon,
     }
   };
 };

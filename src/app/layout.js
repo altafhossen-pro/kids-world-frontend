@@ -24,8 +24,9 @@ export const viewport = generateViewport();
 export async function generateMetadata() {
   const siteSettings = await getSiteSettings();
   const ogImage = siteSettings?.ogImage || '';
+  const faviconUrl = siteSettings?.faviconUrl || '';
 
-  return generateStaticMetadata('home', { image: ogImage });
+  return generateStaticMetadata('home', { image: ogImage, favicon: faviconUrl });
 }
 
 async function getSiteSettings() {
@@ -61,10 +62,18 @@ export default async function RootLayout({ children }) {
     getSiteScripts()
   ]);
   const logoUrl = siteSettings?.logoUrl || '';
+  const faviconUrl = siteSettings?.faviconUrl || '';
 
   return (
     <html lang="en">
       <head>
+        {faviconUrl && (
+          <>
+            <link rel="icon" href={faviconUrl} />
+            <link rel="shortcut icon" href={faviconUrl} />
+            <link rel="apple-touch-icon" href={faviconUrl} />
+          </>
+        )}
         {/* Structured Data (JSON-LD) for SEO */}
         <script
           type="application/ld+json"
