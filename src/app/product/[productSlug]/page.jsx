@@ -267,7 +267,7 @@ export default async function ProductPage({ params }) {
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
       )}
-      <NewProductDetails productSlug={productSlug} />
+      <NewProductDetails productSlug={productSlug} initialProduct={product} />
     </>
   );
 }

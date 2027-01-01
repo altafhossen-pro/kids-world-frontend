@@ -32,18 +32,39 @@ const StarRow = ({ rating, size = 'sm' }) => {
 };
 
 
+function getInitialVariantSelection(p) {
+  if (!p) return { color: null, size: null };
+  let initColor = null;
+  let initSize = null;
+
+  if (p.variants && p.variants.length > 0) {
+    const sortedVariants = [...p.variants].sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
+    const firstAvailable = sortedVariants.find(v => v.stockQuantity > 0) || sortedVariants[0];
+    initColor = firstAvailable.attributes?.find(a => a.name.toLowerCase() === 'color')?.value || null;
+    initSize = firstAvailable.attributes?.find(a => a.name.toLowerCase() === 'size')?.value || null;
+  } else {
+    const colorAttr = p.availableAttributes?.find(a => a.name.toLowerCase() === 'color');
+    const sizeAttr = p.availableAttributes?.find(a => a.name.toLowerCase() === 'size');
+    if (colorAttr && colorAttr.values?.length > 0) initColor = colorAttr.values[0];
+    if (sizeAttr && sizeAttr.values?.length > 0) initSize = sizeAttr.values[0];
+  }
+
+  return { color: initColor, size: initSize };
+}
+
 // ── Main Component ────────────────────────────────────────────────────────────
-export default function NewProductDetails({ productSlug }) {
+export default function NewProductDetails({ productSlug, initialProduct = null }) {
   const { addToCart, setIsCartOpen, deliveryChargeSettings, user } = useAppContext();
   const router = useRouter();
 
-  const [product, setProduct] = useState(null);
+  const initialSelection = getInitialVariantSelection(initialProduct);
+  const [product, setProduct] = useState(initialProduct);
   const [relatedProducts, setRelatedProducts] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialProduct);
 
   // Variant States
-  const [selectedColor, setSelectedColor] = useState(null);
-  const [selectedSize, setSelectedSize] = useState(null);
+  const [selectedColor, setSelectedColor] = useState(initialSelection.color);
+  const [selectedSize, setSelectedSize] = useState(initialSelection.size);
 
   // Interaction States
   const [selectedImage, setSelectedImage] = useState(0);
@@ -126,6 +147,37 @@ export default function NewProductDetails({ productSlug }) {
   };
 
   useEffect(() => {
+    const initProductSideEffects = (p) => {
+      // Track ViewContent for Meta Pixel & CAPI
+      try {
+        trackViewContent(p, user);
+      } catch (pixelErr) {
+        console.warn('ViewContent tracking error:', pixelErr);
+      }
+
+      // Fetch similar products in the background (non-blocking)
+      productAPI.getSimilarProducts(p._id, 10)
+        .then(similarRes => {
+          if (similarRes?.success) setRelatedProducts(similarRes.data || []);
+        })
+        .catch(e => {
+          console.log("Failed to fetch related", e);
+        });
+
+      // Fetch reviews in the background
+      loadReviews(p._id);
+    };
+
+    if (initialProduct && initialProduct.slug === productSlug) {
+      setProduct(initialProduct);
+      const sel = getInitialVariantSelection(initialProduct);
+      setSelectedColor(sel.color);
+      setSelectedSize(sel.size);
+      setLoading(false);
+      initProductSideEffects(initialProduct);
+      return;
+    }
+
     const loadData = async () => {
       try {
         setLoading(true);
@@ -134,42 +186,12 @@ export default function NewProductDetails({ productSlug }) {
           const p = res.data;
           setProduct(p);
 
-          // Track ViewContent for Meta Pixel & CAPI
-          try {
-            trackViewContent(p, user);
-          } catch (pixelErr) {
-            console.warn('ViewContent tracking error:', pixelErr);
-          }
+          const sel = getInitialVariantSelection(p);
+          setSelectedColor(sel.color);
+          setSelectedSize(sel.size);
+          setLoading(false);
 
-          // Initialize variants based on first actual existing variant
-          let initColor = null;
-          let initSize = null;
-
-          if (p.variants && p.variants.length > 0) {
-            const sortedVariants = [...p.variants].sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
-            const firstAvailable = sortedVariants.find(v => v.stockQuantity > 0) || sortedVariants[0];
-            initColor = firstAvailable.attributes.find(a => a.name.toLowerCase() === 'color')?.value || null;
-            initSize = firstAvailable.attributes.find(a => a.name.toLowerCase() === 'size')?.value || null;
-          } else {
-            const colorAttr = p.availableAttributes?.find(a => a.name.toLowerCase() === 'color');
-            const sizeAttr = p.availableAttributes?.find(a => a.name.toLowerCase() === 'size');
-            if (colorAttr && colorAttr.values?.length > 0) initColor = colorAttr.values[0];
-            if (sizeAttr && sizeAttr.values?.length > 0) initSize = sizeAttr.values[0];
-          }
-
-          setSelectedColor(initColor);
-          setSelectedSize(initSize);
-
-          // Fetch similar products
-          try {
-            const similarRes = await productAPI.getSimilarProducts(p._id, 10);
-            if (similarRes.success) setRelatedProducts(similarRes.data);
-          } catch (e) {
-            console.log("Failed to fetch related", e);
-          }
-
-          // Fetch reviews
-          loadReviews(p._id);
+          initProductSideEffects(p);
         }
       } catch (err) {
         console.error('Failed to load product', err);
