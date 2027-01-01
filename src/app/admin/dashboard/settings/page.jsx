@@ -16,6 +16,7 @@ import {
   CreditCard,
   AlertOctagon,
   ShieldBan,
+  Code2,
 } from 'lucide-react';
 import { useAppContext } from '@/context/AppContext';
 import PermissionDenied from '@/components/Common/PermissionDenied';
@@ -170,6 +171,14 @@ export default function AdminSettingsPage() {
       icon: ShieldBan,
       color: 'bg-rose-100 text-rose-600',
       href: '/admin/dashboard/settings/blocklist'
+    },
+    {
+      id: 'site-scripts',
+      title: 'Site Scripts (Head & Body)',
+      description: 'GTM, Analytics & custom scripts',
+      icon: Code2,
+      color: 'bg-slate-800 text-white',
+      href: '/admin/dashboard/settings/site-scripts'
     }
   ];
 

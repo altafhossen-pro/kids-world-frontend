@@ -12,6 +12,7 @@ import Script from "next/script";
 import VisitorTracker from "@/components/VisitorTracker/VisitorTracker";
 import MetaPixelTracker from "@/components/Tracking/MetaPixelTracker";
 import FloatingContact from "@/components/Common/FloatingContact";
+import CustomSiteScripts from "@/components/Common/CustomSiteScripts";
 
 const geist = Geist({
   subsets: ["latin"],
@@ -41,8 +42,24 @@ async function getSiteSettings() {
   }
 }
 
+async function getSiteScripts() {
+  try {
+    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1'}/settings/site-scripts`, {
+      next: { revalidate: 30 }
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data?.data || null;
+  } catch (error) {
+    return null;
+  }
+}
+
 export default async function RootLayout({ children }) {
-  const siteSettings = await getSiteSettings();
+  const [siteSettings, siteScripts] = await Promise.all([
+    getSiteSettings(),
+    getSiteScripts()
+  ]);
   const logoUrl = siteSettings?.logoUrl || '';
 
   return (
@@ -102,6 +119,9 @@ export default async function RootLayout({ children }) {
           <ConditionalFooter />
           <MobileBottomNavigation />
           <FloatingContact />
+          <Suspense fallback={null}>
+            <CustomSiteScripts siteScripts={siteScripts} />
+          </Suspense>
           <Toaster />
         </AppProvider>
 

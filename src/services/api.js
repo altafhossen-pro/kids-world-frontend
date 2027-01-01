@@ -1932,6 +1932,21 @@ export const settingsAPI = {
         });
     },
 
+    // Custom Site Scripts (<head> and <body>)
+    getSiteScripts: () => {
+        return apiCall('/settings/site-scripts');
+    },
+    updateSiteScripts: (scriptData, token) => {
+        return apiCall('/settings/site-scripts', {
+            method: 'PUT',
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(scriptData),
+        });
+    },
+
     // Telegram settings
     getTelegramSettings: (token) => {
         return apiCall('/settings/telegram', {
