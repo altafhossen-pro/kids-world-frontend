@@ -760,60 +760,64 @@ export default function NewProductDetails({ productSlug, initialProduct = null }
             )}
 
             {/* Quantity & Action Buttons */}
-            <div className="pt-4 pb-2">
-              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 sm:gap-3">
-                {/* Quantity */}
-                <div className="inline-flex items-center bg-gray-50 border border-gray-200 rounded-xl overflow-hidden h-12 shrink-0">
+            <div className="pt-4 pb-2 space-y-2.5 sm:space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 sm:gap-3 items-center">
+                {/* Quantity + Add to Cart */}
+                <div className={`flex items-center gap-2.5 sm:gap-3 ${isOutOfStock ? 'sm:col-span-12' : 'sm:col-span-7'}`}>
+                  {/* Quantity */}
+                  <div className="inline-flex items-center bg-gray-50 border border-gray-200 rounded-xl overflow-hidden h-12 shrink-0">
+                    <button
+                      onClick={() => setQuantity(q => Math.max(1, q - 1))}
+                      aria-label="Decrease quantity"
+                      className="px-3 sm:px-3.5 h-full text-gray-500 hover:bg-gray-100 transition-colors cursor-pointer"
+                    >
+                      <Minus className="w-4 h-4" />
+                    </button>
+                    <span className="px-3.5 sm:px-4 font-bold text-gray-800 text-base sm:text-lg min-w-[2.5rem] text-center">{quantity}</span>
+                    <button
+                      onClick={() => {
+                        if (quantity >= stockQuantity) {
+                          import('react-hot-toast').then(m => m.default.error(`Only ${stockQuantity} quantity available`));
+                        } else {
+                          setQuantity(q => q + 1);
+                        }
+                      }}
+                      aria-label="Increase quantity"
+                      className={`px-3 sm:px-3.5 h-full text-gray-500 transition-colors ${quantity >= stockQuantity ? 'opacity-50 bg-gray-100 cursor-not-allowed' : 'hover:bg-gray-100 cursor-pointer'}`}
+                    >
+                      <Plus className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  {/* Add to Cart */}
                   <button
-                    onClick={() => setQuantity(q => Math.max(1, q - 1))}
-                    aria-label="Decrease quantity"
-                    className="px-3 sm:px-3.5 h-full text-gray-500 hover:bg-gray-100 transition-colors cursor-pointer"
+                    onClick={handleAddToCart}
+                    disabled={isOutOfStock}
+                    className={`flex-1 min-w-[130px] h-12 px-3 flex items-center justify-center gap-1.5 sm:gap-2 font-bold text-sm sm:text-base rounded-xl transition-all whitespace-nowrap ${isOutOfStock ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-200 cursor-pointer'}`}
                   >
-                    <Minus className="w-4 h-4" />
-                  </button>
-                  <span className="px-3.5 sm:px-4 font-bold text-gray-800 text-base sm:text-lg min-w-[2.5rem] text-center">{quantity}</span>
-                  <button
-                    onClick={() => {
-                      if (quantity >= stockQuantity) {
-                        import('react-hot-toast').then(m => m.default.error(`Only ${stockQuantity} quantity available`));
-                      } else {
-                        setQuantity(q => q + 1);
-                      }
-                    }}
-                    aria-label="Increase quantity"
-                    className={`px-3 sm:px-3.5 h-full text-gray-500 transition-colors ${quantity >= stockQuantity ? 'opacity-50 bg-gray-100 cursor-not-allowed' : 'hover:bg-gray-100 cursor-pointer'}`}
-                  >
-                    <Plus className="w-4 h-4" />
+                    <ShoppingCart className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" /> {isOutOfStock ? 'Out of Stock' : 'Add to Cart'}
                   </button>
                 </div>
 
-                {/* Add to Cart */}
-                <button
-                  onClick={handleAddToCart}
-                  disabled={isOutOfStock}
-                  className={`flex-1 min-w-[130px] h-12 px-3 flex items-center justify-center gap-1.5 sm:gap-2 font-bold text-sm sm:text-base rounded-xl transition-all whitespace-nowrap ${isOutOfStock ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-200 cursor-pointer'}`}
-                >
-                  <ShoppingCart className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" /> {isOutOfStock ? 'Out of Stock' : 'Add to Cart'}
-                </button>
-
                 {/* Buy Now */}
-                <button
-                  onClick={handleBuyNow}
-                  disabled={isOutOfStock}
-                  className={`flex-1 min-w-[120px] h-12 px-3 flex items-center justify-center gap-1.5 sm:gap-2 font-bold text-sm sm:text-base rounded-xl transition-colors shadow-lg whitespace-nowrap ${isOutOfStock ? 'hidden' : 'bg-orange-500 hover:bg-orange-600 text-white shadow-orange-100 cursor-pointer'}`}
-                >
-                  <Package className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" /> Buy Now
-                </button>
+                {!isOutOfStock && (
+                  <button
+                    onClick={handleBuyNow}
+                    className="sm:col-span-5 w-full h-12 px-3 flex items-center justify-center gap-1.5 sm:gap-2 font-bold text-sm sm:text-base rounded-xl transition-colors shadow-lg whitespace-nowrap bg-orange-500 hover:bg-orange-600 text-white shadow-orange-100 cursor-pointer"
+                  >
+                    <Package className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" /> Buy Now
+                  </button>
+                )}
               </div>
 
               {/* WhatsApp & Messenger Order Buttons */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-3">
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 sm:gap-3">
                 <a
                   href={`https://wa.me/${supportWhatsapp}?text=${encodeURIComponent(`Assalamu Alaikum, I want to order:\n*${product.title}*${[selectedColor, selectedSize].filter(Boolean).length ? `\nVariant: ${[selectedColor, selectedSize].filter(Boolean).join(', ')}` : ''}\nQuantity: ${quantity}\nPrice: ৳${(displayPrice * quantity).toLocaleString()}\nLink: ${typeof window !== 'undefined' ? window.location.href : `https://www.kidsworldbd.com/product/${productSlug}`}`)}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => trackContact('WhatsApp Order', { product: product.title })}
-                  className="h-11 px-4 flex items-center justify-center gap-2 rounded-xl border border-[#25D366]/40 bg-[#25D366]/10 hover:bg-[#25D366]/15 text-[#128C7E] font-bold text-sm transition-colors"
+                  className="sm:col-span-7 h-11 px-4 flex items-center justify-center gap-2 rounded-xl border border-[#25D366]/40 bg-[#25D366]/10 hover:bg-[#25D366]/15 text-[#128C7E] font-bold text-sm transition-colors whitespace-nowrap"
                 >
                   <WhatsAppIcon className="w-5 h-5 text-[#25D366] shrink-0" />
                   <span>Order on WhatsApp</span>
@@ -824,7 +828,7 @@ export default function NewProductDetails({ productSlug, initialProduct = null }
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => trackContact('Messenger Order', { product: product.title })}
-                  className="h-11 px-4 flex items-center justify-center gap-2 rounded-xl border border-[#0084FF]/35 bg-[#0084FF]/10 hover:bg-[#0084FF]/15 text-[#006AFF] font-bold text-sm transition-colors"
+                  className="sm:col-span-5 h-11 px-4 flex items-center justify-center gap-2 rounded-xl border border-[#0084FF]/35 bg-[#0084FF]/10 hover:bg-[#0084FF]/15 text-[#006AFF] font-bold text-sm transition-colors whitespace-nowrap"
                 >
                   <MessengerIcon className="w-5 h-5 text-[#0084FF] shrink-0" />
                   <span>Order on Messenger</span>
